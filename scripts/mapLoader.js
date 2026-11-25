@@ -166,9 +166,94 @@ function createStartGate(sample, trackWidth) {
 }
 
 /**
+ * Smoothstep interpolation between edge0 and edge1.
+ */
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Builds a terrain height query function that conforms to the road's elevation
+ * and blends into gentle rolling hills away from the track.
+ */
+function createTerrainHeightFn(samples, trackWidth) {
+  const halfW = trackWidth * 0.5;
+  // Downsample for fast terrain vertex evaluation
+  const step = Math.max(1, Math.floor(samples.length / 160));
+  const fastSamples = [];
+  for (let i = 0; i < samples.length; i += step) {
+    fastSamples.push(samples[i].point);
+  }
+
+  return function getTerrainHeight(x, z) {
+    let bestDistSq = Infinity;
+    let bestY = 0;
+
+    for (let i = 0; i < fastSamples.length; i++) {
+      const p = fastSamples[i];
+      const dx = x - p.x;
+      const dz = z - p.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestY = p.y;
+      }
+    }
+
+    const dist = Math.sqrt(bestDistSq);
+
+    // Gentle rolling hills away from the road
+    const hill =
+      (Math.sin(x * 0.018) * Math.cos(z * 0.018) * 3.5 +
+        Math.sin(x * 0.045 + z * 0.032) * 1.4) *
+      smoothstep(halfW + 3.0, halfW + 35.0, dist);
+
+    // Blend road elevation smoothly down toward base ground level far from track
+    const roadInfluence = 1 - smoothstep(halfW + 4.0, halfW + 75.0, dist);
+    const roadBaseY = bestY - 0.16;
+
+    return roadBaseY * roadInfluence + hill;
+  };
+}
+
+/**
+ * Generates a subdivided terrain mesh conforming to getTerrainHeight(x, z).
+ */
+function createTerrainMesh(getTerrainHeight, groundColor) {
+  const size = 900;
+  const segments = 140;
+  const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+  geo.rotateX(-Math.PI / 2);
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, getTerrainHeight(x, z));
+  }
+
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: groundColor,
+    roughness: 0.95,
+    metalness: 0.02
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
  * Creates simple procedural decorations from JSON definitions.
  */
-function createDecoration(item) {
+function createDecoration(item, getTerrainHeight) {
+  const x = item.x || 0;
+  const z = item.z || 0;
+  const y = item.y !== undefined && item.y !== 0 ? item.y : getTerrainHeight(x, z);
+
   if (item.type === 'tree') {
     const tree = new THREE.Group();
     const trunk = new THREE.Mesh(
@@ -186,7 +271,7 @@ function createDecoration(item) {
     foliage.castShadow = true;
 
     tree.add(trunk, foliage);
-    tree.position.set(item.x || 0, item.y || 0, item.z || 0);
+    tree.position.set(x, y, z);
     return tree;
   }
 
@@ -195,7 +280,7 @@ function createDecoration(item) {
     new THREE.BoxGeometry(3, 9, 3),
     new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 })
   );
-  pillar.position.set(item.x || 0, (item.y || 0) + 4.5, item.z || 0);
+  pillar.position.set(x, y + 4.5, z);
   pillar.castShadow = true;
   pillar.receiveShadow = true;
   return pillar;
@@ -251,17 +336,11 @@ export async function loadMapFromJson(url) {
 
   const group = new THREE.Group();
   const halfW = trackWidth * 0.5;
+  const getTerrainHeight = createTerrainHeightFn(samples, trackWidth);
 
-  // Ground plane
+  // Terrain mesh conforming to road elevation
   const groundColor = data.environment?.groundColor || '#3a7d44';
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1600, 1600),
-    new THREE.MeshStandardMaterial({ color: groundColor, roughness: 0.95 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.15;
-  ground.receiveShadow = true;
-  group.add(ground);
+  group.add(createTerrainMesh(getTerrainHeight, groundColor));
 
   // Road surface
   const roadTex = createRoadTexture();
@@ -295,7 +374,7 @@ export async function loadMapFromJson(url) {
 
   // Decorations
   for (const item of data.decorations || []) {
-    group.add(createDecoration(item));
+    group.add(createDecoration(item, getTerrainHeight));
   }
 
   const startSample = samples[0];
@@ -314,6 +393,7 @@ export async function loadMapFromJson(url) {
     curve,
     samples,
     totalLength,
+    getTerrainHeight,
     startPosition: startSample.point.clone(),
     startYaw
   };

@@ -154,8 +154,13 @@ export class CarPhysics {
       const sample = closest.sample;
       const halfWidth = trackData.trackWidth * 0.5;
 
-      // Smoothly follow road elevation
-      const targetY = closest.distance < halfWidth + 4 ? sample.point.y : 0;
+      // Smoothly follow road or terrain elevation
+      const targetY =
+        closest.distance <= halfWidth + 1.0
+          ? sample.point.y
+          : trackData.getTerrainHeight
+            ? trackData.getTerrainHeight(this.position.x, this.position.z)
+            : sample.point.y;
       this.position.y += (targetY - this.position.y) * Math.min(1, clampedDt * 12);
 
       this.offTrack = closest.distance > halfWidth;
