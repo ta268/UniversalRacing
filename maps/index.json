@@ -1,0 +1,13 @@
+[
+  {
+    "id": "circuit_01",
+    "name": "Sunset Circuit",
+    "file": "maps/circuit_01.json"
+  },
+  {
+    "id": "circuit_02",
+    "name": "Alpine Hairpin",
+    "file": "maps/circuit_02.json"
+  }
+]
+

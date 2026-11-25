@@ -1,0 +1,32 @@
+{
+  "id": "circuit_01",
+  "name": "Sunset Circuit",
+  "trackWidth": 14,
+  "closed": true,
+  "environment": {
+    "skyColor": "#7eb8da",
+    "fogColor": "#9cc8e2",
+    "groundColor": "#3b6e3f"
+  },
+  "points": [
+    { "x": 0, "y": 0, "z": 0 },
+    { "x": 70, "y": 0, "z": 0 },
+    { "x": 125, "y": 2, "z": 25 },
+    { "x": 145, "y": 4, "z": 75 },
+    { "x": 115, "y": 2, "z": 120 },
+    { "x": 55, "y": 0, "z": 115 },
+    { "x": 20, "y": 0, "z": 150 },
+    { "x": -45, "y": 3, "z": 145 },
+    { "x": -80, "y": 2, "z": 95 },
+    { "x": -65, "y": 0, "z": 35 }
+  ],
+  "decorations": [
+    { "type": "pillar", "x": 45, "y": 0, "z": 55 },
+    { "type": "pillar", "x": -20, "y": 0, "z": 80 },
+    { "type": "tree", "x": 95, "y": 0, "z": -25 },
+    { "type": "tree", "x": 165, "y": 0, "z": 50 },
+    { "type": "tree", "x": 55, "y": 0, "z": 175 },
+    { "type": "tree", "x": -105, "y": 0, "z": 65 }
+  ]
+}
+

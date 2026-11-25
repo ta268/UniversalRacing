@@ -1,0 +1,208 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #111;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #f4f6f8;
+  user-select: none;
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.hud-top-left {
+  justify-self: start;
+  align-self: start;
+}
+
+.hud-top-right {
+  justify-self: end;
+  align-self: start;
+}
+
+.hud-bottom-left {
+  justify-self: start;
+  align-self: end;
+}
+
+.hud-bottom-right {
+  justify-self: end;
+  align-self: end;
+}
+
+.panel {
+  background: rgba(15, 18, 25, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 12px 14px;
+  pointer-events: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.hud-top-left label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #9aa4b2;
+  margin-bottom: 6px;
+}
+
+#map-select {
+  width: 100%;
+  min-width: 200px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(25, 30, 42, 0.9);
+  color: #fff;
+  font-size: 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.status-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #a8b3c2;
+}
+
+.lap-panel {
+  min-width: 190px;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.stat-row:last-child {
+  margin-bottom: 0;
+}
+
+.stat-row .label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #9aa4b2;
+}
+
+.stat-row .value {
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.controls-panel {
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #d0d7e2;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-right: 2px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-family: inherit;
+  font-size: 11px;
+  color: #fff;
+}
+
+.speed-panel {
+  pointer-events: none;
+  text-align: right;
+  min-width: 150px;
+}
+
+.drift-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #ff6b2b;
+  color: #fff;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  margin-bottom: 4px;
+}
+
+.drift-badge.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.drift-badge.boost {
+  background: #00d4ff;
+  color: #09131c;
+}
+
+.speed-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+#speed-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.speed-unit {
+  font-size: 14px;
+  color: #9aa4b2;
+  font-weight: 600;
+}
+

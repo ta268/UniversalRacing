@@ -1,1 +1,72 @@
-ロバとはなかっぱ
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniversalRacing</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="panel">
+        <label for="map-select">COURSE</label>
+        <select id="map-select"></select>
+        <div class="btn-row">
+          <button id="camera-btn" type="button">CAM: TPS (C)</button>
+          <button id="reset-btn" type="button">RESET (R)</button>
+        </div>
+        <div id="car-status" class="status-note"></div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="panel lap-panel">
+        <div class="stat-row">
+          <span class="label">LAP</span>
+          <span id="lap-count" class="value">1</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">TIME</span>
+          <span id="lap-time" class="value">00:00.00</span>
+        </div>
+        <div class="stat-row">
+          <span class="label">BEST</span>
+          <span id="best-time" class="value">--:--.--</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="panel controls-panel">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 運転</div>
+        <div><kbd>Space</kbd> / <kbd>Shift</kbd> ドリフト</div>
+        <div><kbd>C</kbd> 視点切替 (TPS / FPS)</div>
+        <div><kbd>R</kbd> コース復帰</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div class="panel speed-panel">
+        <div id="drift-badge" class="drift-badge">DRIFT</div>
+        <div class="speed-display">
+          <span id="speed-value">0</span>
+          <span class="speed-unit">km/h</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="scripts/main.js"></script>
+</body>
+</html>
