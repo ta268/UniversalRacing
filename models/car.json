@@ -1,0 +1,45 @@
+{
+  "body": {
+    "file": "models/itasha.glb",
+    "scale": 5,
+    "position": [
+      0,
+      0.1,
+      0
+    ],
+    "rotationY": 0
+  },
+  "wheel": {
+    "file": "models/simple_wheel.glb",
+    "scale": 0.9,
+    "rotationY": 1.5707,
+    "flipRight": true,
+    "positions": {
+      "frontLeft": [
+        1.9,
+        0.36,
+        1.34
+      ],
+      "frontRight": [
+        0.15,
+        0.36,
+        1.34
+      ],
+      "rearLeft": [
+        1.9,
+        0.36,
+        -1.42
+      ],
+      "rearRight": [
+        0.15,
+        0.36,
+        -1.42
+      ]
+    }
+  },
+  "cockpitOffset": [
+    0,
+    1.25,
+    0.25
+  ]
+}

@@ -135,13 +135,51 @@ function getInput() {
   return { throttle, steer, drift };
 }
 
+let camYawOffset = 0;
+let camPitchOffset = 0;
+let isRightDragging = false;
+let lastPointerX = 0;
+let lastPointerY = 0;
+
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) {
+    isRightDragging = true;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!isRightDragging) return;
+  const dx = e.clientX - lastPointerX;
+  const dy = e.clientY - lastPointerY;
+  lastPointerX = e.clientX;
+  lastPointerY = e.clientY;
+
+  camYawOffset -= dx * 0.006;
+  camPitchOffset = Math.max(-0.22, Math.min(0.85, camPitchOffset + dy * 0.005));
+});
+
+const stopRightDrag = () => {
+  isRightDragging = false;
+};
+window.addEventListener('pointerup', stopRightDrag);
+window.addEventListener('pointercancel', stopRightDrag);
+window.addEventListener('blur', stopRightDrag);
+
 function toggleCameraMode() {
   cameraMode = cameraMode === 'TPS' ? 'FPS' : 'TPS';
+  camYawOffset = 0;
+  camPitchOffset = 0;
   cameraBtn.textContent = `CAM: ${cameraMode} (C)`;
 }
 
 function resetCar() {
   if (!currentTrack) return;
+  camYawOffset = 0;
+  camPitchOffset = 0;
   physics.reset(currentTrack);
   snapCameraToCar();
 }
@@ -202,15 +240,15 @@ window.addEventListener('resize', () => {
 async function init() {
   const [maps, loadedCar] = await Promise.all([
     fetchMapIndex(),
-    loadCarModel('models/car.glb')
+    loadCarModel('models/car.json')
   ]);
 
   carModel = loadedCar;
   scene.add(carModel.mesh);
 
-  carStatusEl.textContent = carModel.isFallback
-    ? '車両: 仮モデル (models/car.glb 未配置)'
-    : '車両: models/car.glb';
+  const bodyLabel = carModel.bodyLoaded ? 'GLB' : '仮';
+  const wheelLabel = carModel.wheelLoaded ? 'GLB' : '仮';
+  carStatusEl.textContent = `車両: ボディ(${bodyLabel}) / ホイール(${wheelLabel})`;
 
   for (const m of maps) {
     const opt = document.createElement('option');
@@ -268,24 +306,29 @@ function animate(now) {
     sunLight.target.updateMatrixWorld();
 
     // Update Camera (TPS / FPS)
-    const fx = Math.sin(physics.yaw);
-    const fz = Math.cos(physics.yaw);
+    const viewYaw = physics.yaw + camYawOffset;
+    const vx = Math.sin(viewYaw);
+    const vz = Math.cos(viewYaw);
 
     if (cameraMode === 'TPS') {
+      const pitch = Math.max(0.06, Math.min(1.15, 0.28 + camPitchOffset));
+      const dist = 8.4;
+      const horizDist = Math.cos(pitch) * dist;
       const desiredPos = new THREE.Vector3(
-        physics.position.x - fx * 7.8,
-        physics.position.y + 3.2,
-        physics.position.z - fz * 7.8
+        physics.position.x - vx * horizDist,
+        physics.position.y + 1.1 + Math.sin(pitch) * dist,
+        physics.position.z - vz * horizDist
       );
+      const lookAheadDist = Math.abs(camYawOffset) < 0.05 ? 6.0 : 0.0;
       const desiredLook = new THREE.Vector3(
-        physics.position.x + fx * 6.0,
-        physics.position.y + 1.2,
-        physics.position.z + fz * 6.0
+        physics.position.x + vx * lookAheadDist,
+        physics.position.y + 1.15,
+        physics.position.z + vz * lookAheadDist
       );
 
-      const lerpAlpha = Math.min(1, dt * 8.5);
+      const lerpAlpha = isRightDragging ? 1 : Math.min(1, dt * 8.5);
       tpsCamPos.lerp(desiredPos, lerpAlpha);
-      tpsLookTarget.lerp(desiredLook, Math.min(1, dt * 12));
+      tpsLookTarget.lerp(desiredLook, isRightDragging ? 1 : Math.min(1, dt * 12));
 
       camera.position.copy(tpsCamPos);
       camera.lookAt(tpsLookTarget);
@@ -296,10 +339,12 @@ function animate(now) {
       offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), physics.yaw);
       camera.position.copy(physics.position).add(offset);
 
+      const lookPitch = Math.max(-0.6, Math.min(0.6, -camPitchOffset));
+      const cosP = Math.cos(lookPitch);
       const lookAhead = new THREE.Vector3(
-        camera.position.x + fx * 25,
-        camera.position.y - 0.1,
-        camera.position.z + fz * 25
+        camera.position.x + vx * cosP * 25,
+        camera.position.y + Math.sin(lookPitch) * 25,
+        camera.position.z + vz * cosP * 25
       );
       camera.lookAt(lookAhead);
       carModel.mesh.visible = true;
