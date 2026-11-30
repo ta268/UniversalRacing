@@ -23,6 +23,7 @@
         <label for="map-select">COURSE</label>
         <select id="map-select"></select>
         <div class="btn-row">
+          <button id="garage-btn" class="accent-btn" type="button">GARAGE (G)</button>
           <button id="camera-btn" type="button">CAM: TPS (C)</button>
           <button id="reset-btn" type="button">RESET (R)</button>
         </div>
@@ -49,24 +50,108 @@
 
     <div class="hud-bottom-left">
       <div class="panel controls-panel">
-        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 運転</div>
-        <div><kbd>Space</kbd> / <kbd>Shift</kbd> ドリフト</div>
-        <div><kbd>C</kbd> 視点切替 (TPS / FPS)</div>
-        <div><kbd>右ドラッグ</kbd> 視点移動</div>
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> アクセル・ブレーキ・操舵</div>
+        <div><kbd>Space</kbd> サイドブレーキ</div>
+        <div><kbd>E</kbd> / <kbd>Q</kbd> シフトアップ / ダウン (MT時)</div>
+        <div><kbd>G</kbd> ガレージ (乗り換え・カスタム)</div>
+        <div><kbd>C</kbd> 視点切替 (TPS / FPS) / <kbd>右ドラッグ</kbd> 視点移動</div>
         <div><kbd>R</kbd> コース復帰</div>
       </div>
     </div>
 
-    <div class="hud-bottom-right">
-      <div class="panel speed-panel">
-        <div id="drift-badge" class="drift-badge">DRIFT</div>
-        <div class="speed-display">
-          <span id="speed-value">0</span>
-          <span class="speed-unit">km/h</span>
+    <div class="hud-bottom-center">
+      <div class="gt-cluster">
+        <div id="gt-shift-lights" class="gt-shift-lights">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <div class="gt-main-row">
+          <!-- Brake bar (left) -->
+          <div class="gt-pedal-col">
+            <div class="gt-pedal-track">
+              <div id="gt-brake-bar" class="gt-pedal-fill brake"></div>
+            </div>
+            <span class="gt-pedal-label">BRK</span>
+          </div>
+
+          <!-- SVG Analog Tachometer + Digital Gear & Speed -->
+          <div class="gt-dial-wrap">
+            <svg id="gt-tacho-svg" class="gt-tacho-svg" viewBox="0 0 240 200" aria-hidden="true">
+              <defs>
+                <linearGradient id="gtRpmGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="68%" stop-color="#f8fafc" />
+                  <stop offset="100%" stop-color="#ef4444" />
+                </linearGradient>
+              </defs>
+              <!-- Background arc -->
+              <path id="gt-arc-bg" class="gt-arc-bg" fill="none" />
+              <!-- Redline zone arc -->
+              <path id="gt-arc-redline" class="gt-arc-redline" fill="none" />
+              <!-- Active RPM arc -->
+              <path id="gt-arc-active" class="gt-arc-active" fill="none" stroke="url(#gtRpmGrad)" />
+              <!-- Tick marks container -->
+              <g id="gt-tacho-ticks"></g>
+              <!-- Needle -->
+              <g id="gt-needle-group" transform="translate(120, 122) rotate(-120)">
+                <line x1="0" y1="12" x2="0" y2="-84" class="gt-needle" />
+                <circle cx="0" cy="0" r="6" class="gt-needle-cap" />
+              </g>
+            </svg>
+
+            <div class="gt-dial-center">
+              <div class="gt-badges-mini">
+                <span id="drivetrain-badge" class="gt-mini-tag">FR</span>
+                <span id="shift-mode-badge" class="gt-mini-tag">AT</span>
+              </div>
+              <div id="gear-value" class="gt-gear">1</div>
+              <div class="gt-speed-row">
+                <span id="speed-value" class="gt-speed">0</span>
+                <span class="gt-speed-unit">km/h</span>
+              </div>
+              <div class="gt-rpm-readout">
+                <span id="rpm-value">900</span>
+                <span>RPM</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Throttle bar (right) -->
+          <div class="gt-pedal-col">
+            <div class="gt-pedal-track">
+              <div id="gt-throttle-bar" class="gt-pedal-fill throttle"></div>
+            </div>
+            <span class="gt-pedal-label">THR</span>
+          </div>
+        </div>
+
+        <!-- Bottom Telemetry Strip -->
+        <div class="gt-telemetry-bar">
+          <div class="gt-tele-cell">
+            <span class="k">POWER</span>
+            <span id="power-value" class="v">0 PS</span>
+          </div>
+          <div class="gt-tele-divider"></div>
+          <div class="gt-tele-cell">
+            <span class="k">TORQUE</span>
+            <span id="torque-value" class="v">0 N·m</span>
+          </div>
+          <div class="gt-tele-divider"></div>
+          <div class="gt-tele-cell">
+            <span class="k">DOWNFORCE</span>
+            <span id="downforce-value" class="v">0 kgf</span>
+          </div>
+          <div class="gt-tele-divider"></div>
+          <div class="gt-tele-cell slip-cell">
+            <span id="slip-badge" class="gt-slip-lamp">SLIP</span>
+          </div>
         </div>
       </div>
     </div>
   </div>
+
+  <div id="garage-modal" class="garage-modal"></div>
 
   <script type="module" src="scripts/main.js"></script>
 </body>

@@ -8,6 +8,10 @@
     "id": "circuit_02",
     "name": "Alpine Hairpin",
     "file": "maps/circuit_02.json"
+  },
+  {
+    "id": "suzuka_circuit",
+    "name": "Suzuka Circuit",
+    "file": "maps/suzuka_circuit.json"
   }
 ]
-

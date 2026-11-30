@@ -174,63 +174,102 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Builds a terrain height query function that conforms to the road's elevation
- * and blends into gentle rolling hills away from the track.
+ * Builds a terrain height query function using a 2D spatial grid over all road
+ * samples so large tracks never suffer from downsampling gaps.
  */
 function createTerrainHeightFn(samples, trackWidth) {
   const halfW = trackWidth * 0.5;
-  // Downsample for fast terrain vertex evaluation
-  const step = Math.max(1, Math.floor(samples.length / 160));
-  const fastSamples = [];
-  for (let i = 0; i < samples.length; i += step) {
-    fastSamples.push(samples[i].point);
+  const cellSize = 40;
+  const grid = new Map();
+
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i].point;
+    const cx = Math.floor(p.x / cellSize);
+    const cz = Math.floor(p.z / cellSize);
+    const key = `${cx},${cz}`;
+    let bucket = grid.get(key);
+    if (!bucket) {
+      bucket = [];
+      grid.set(key, bucket);
+    }
+    bucket.push(p);
   }
 
   return function getTerrainHeight(x, z) {
+    const cx = Math.floor(x / cellSize);
+    const cz = Math.floor(z / cellSize);
+
     let bestDistSq = Infinity;
     let bestY = 0;
 
-    for (let i = 0; i < fastSamples.length; i++) {
-      const p = fastSamples[i];
-      const dx = x - p.x;
-      const dz = z - p.z;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < bestDistSq) {
-        bestDistSq = dSq;
-        bestY = p.y;
+    // Search 3x3 cells around (x, z) first
+    for (let dxCell = -2; dxCell <= 2; dxCell++) {
+      for (let dzCell = -2; dzCell <= 2; dzCell++) {
+        const bucket = grid.get(`${cx + dxCell},${cz + dzCell}`);
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const p = bucket[i];
+          const dx = x - p.x;
+          const dz = z - p.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestY = p.y;
+          }
+        }
       }
     }
 
-    const dist = Math.sqrt(bestDistSq);
+    const dist = bestDistSq === Infinity ? 999 : Math.sqrt(bestDistSq);
 
-    // Gentle rolling hills away from the road
+    // Gentle rolling hills well outside the road + curb
     const hill =
       (Math.sin(x * 0.018) * Math.cos(z * 0.018) * 3.5 +
         Math.sin(x * 0.045 + z * 0.032) * 1.4) *
-      smoothstep(halfW + 3.0, halfW + 35.0, dist);
+      smoothstep(halfW + 6.0, halfW + 40.0, dist);
 
-    // Blend road elevation smoothly down toward base ground level far from track
-    const roadInfluence = 1 - smoothstep(halfW + 4.0, halfW + 75.0, dist);
-    const roadBaseY = bestY - 0.16;
+    // Keep terrain strictly below the road surface near the track
+    const roadInfluence = 1 - smoothstep(halfW + 6.0, halfW + 80.0, dist);
+    const roadBaseY = bestY - 0.25;
 
     return roadBaseY * roadInfluence + hill;
   };
 }
 
 /**
- * Generates a subdivided terrain mesh conforming to getTerrainHeight(x, z).
+ * Generates a subdivided terrain mesh sized to cover the entire track bounds.
  */
-function createTerrainMesh(getTerrainHeight, groundColor) {
-  const size = 900;
-  const segments = 140;
-  const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+function createTerrainMesh(samples, getTerrainHeight, groundColor) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i].point;
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+
+  const padding = 280;
+  const width = Math.max(900, maxX - minX + padding * 2);
+  const depth = Math.max(900, maxZ - minZ + padding * 2);
+  const centerX = (minX + maxX) * 0.5;
+  const centerZ = (minZ + maxZ) * 0.5;
+
+  const segX = Math.min(240, Math.max(120, Math.round(width / 10)));
+  const segZ = Math.min(240, Math.max(120, Math.round(depth / 10)));
+
+  const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
   geo.rotateX(-Math.PI / 2);
 
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    pos.setY(i, getTerrainHeight(x, z));
+    const worldX = pos.getX(i) + centerX;
+    const worldZ = pos.getZ(i) + centerZ;
+    pos.setXYZ(i, worldX, getTerrainHeight(worldX, worldZ), worldZ);
   }
 
   geo.computeVertexNormals();
@@ -308,7 +347,8 @@ export async function loadMapFromJson(url) {
   const trackWidth = data.trackWidth || 14;
   const curve = new THREE.CatmullRomCurve3(controlPoints, closed, 'catmullrom', 0.5);
 
-  const sampleCount = 400;
+  const approxLength = curve.getLength();
+  const sampleCount = Math.max(400, Math.min(2400, Math.round(approxLength / 2.5)));
   const samples = [];
   const up = new THREE.Vector3(0, 1, 0);
   let totalLength = 0;
@@ -340,7 +380,7 @@ export async function loadMapFromJson(url) {
 
   // Terrain mesh conforming to road elevation
   const groundColor = data.environment?.groundColor || '#3a7d44';
-  group.add(createTerrainMesh(getTerrainHeight, groundColor));
+  group.add(createTerrainMesh(samples, getTerrainHeight, groundColor));
 
   // Road surface
   const roadTex = createRoadTexture();

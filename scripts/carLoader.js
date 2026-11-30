@@ -26,11 +26,11 @@ const DEFAULT_CAR_CONFIG = {
 /**
  * Creates a procedural fallback car body (+Z forward).
  */
-function createFallbackBody() {
+function createFallbackBody(colorHex = '#e63946') {
   const bodyGroup = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0xe63946,
+    color: new THREE.Color(colorHex),
     metalness: 0.45,
     roughness: 0.3
   });
@@ -108,9 +108,10 @@ function enableShadows(object3d) {
 }
 
 async function fetchCarConfig(configUrl) {
+  if (!configUrl) return null;
   try {
     const res = await fetch(configUrl);
-    if (!res.ok) return DEFAULT_CAR_CONFIG;
+    if (!res.ok) return null;
     const json = await res.json();
     return {
       body: { ...DEFAULT_CAR_CONFIG.body, ...(json.body || {}) },
@@ -125,49 +126,66 @@ async function fetchCarConfig(configUrl) {
       cockpitOffset: json.cockpitOffset || DEFAULT_CAR_CONFIG.cockpitOffset
     };
   } catch {
-    return DEFAULT_CAR_CONFIG;
+    return null;
   }
 }
 
 /**
- * Loads separate body and wheel .glb models configured by models/car.json.
- * Falls back to procedural parts individually if either .glb is missing.
+ * Loads separate body and wheel .glb models configured by a car config JSON,
+ * or creates a color-coded fallback car when modelConfig is null/missing.
+ * @param {string | {modelConfig?: string|null, fallbackColor?: string}} options
  */
-export async function loadCarModel(configUrl = 'models/car.json') {
-  const config = await fetchCarConfig(configUrl);
+export async function loadCarModel(options = 'models/car.json') {
+  const configUrl = typeof options === 'string' ? options : options?.modelConfig ?? null;
+  const fallbackColor = typeof options === 'object' && options?.fallbackColor ? options.fallbackColor : '#e63946';
+
+  const config = (await fetchCarConfig(configUrl)) || {
+    ...DEFAULT_CAR_CONFIG,
+    body: { ...DEFAULT_CAR_CONFIG.body, file: null },
+    wheel: { ...DEFAULT_CAR_CONFIG.wheel, file: null }
+  };
+
   const loader = new GLTFLoader();
   const root = new THREE.Group();
+  const chassisTiltGroup = new THREE.Group();
+  root.add(chassisTiltGroup);
 
   // 1. Load Body
   let bodyLoaded = false;
-  try {
-    const bodyGltf = await loader.loadAsync(config.body.file);
-    const bodyObj = bodyGltf.scene;
-    enableShadows(bodyObj);
+  if (config.body.file) {
+    try {
+      const bodyGltf = await loader.loadAsync(config.body.file);
+      const bodyObj = bodyGltf.scene;
+      enableShadows(bodyObj);
 
-    const s = config.body.scale ?? 1;
-    bodyObj.scale.setScalar(s);
-    const [bx, by, bz] = config.body.position || [0, 0, 0];
-    bodyObj.position.set(bx, by, bz);
-    bodyObj.rotation.y = config.body.rotationY || 0;
+      const s = config.body.scale ?? 1;
+      bodyObj.scale.setScalar(s);
+      const [bx, by, bz] = config.body.position || [0, 0, 0];
+      bodyObj.position.set(bx, by, bz);
+      bodyObj.rotation.y = config.body.rotationY || 0;
 
-    root.add(bodyObj);
-    bodyLoaded = true;
-  } catch {
-    console.info(`[carLoader] ${config.body.file} が見つからないため、仮ボディを使用します。`);
-    root.add(createFallbackBody());
+      chassisTiltGroup.add(bodyObj);
+      bodyLoaded = true;
+    } catch {
+      console.info(`[carLoader] ${config.body.file} が見つからないため、仮ボディを使用します。`);
+    }
+  }
+  if (!bodyLoaded) {
+    chassisTiltGroup.add(createFallbackBody(fallbackColor));
   }
 
   // 2. Load Wheel template (shared across 4 corners)
   let wheelLoaded = false;
   let wheelTemplate = null;
-  try {
-    const wheelGltf = await loader.loadAsync(config.wheel.file);
-    wheelTemplate = wheelGltf.scene;
-    enableShadows(wheelTemplate);
-    wheelLoaded = true;
-  } catch {
-    console.info(`[carLoader] ${config.wheel.file} が見つからないため、仮ホイールを使用します。`);
+  if (config.wheel.file) {
+    try {
+      const wheelGltf = await loader.loadAsync(config.wheel.file);
+      wheelTemplate = wheelGltf.scene;
+      enableShadows(wheelTemplate);
+      wheelLoaded = true;
+    } catch {
+      console.info(`[carLoader] ${config.wheel.file} が見つからないため、仮ホイールを使用します。`);
+    }
   }
 
   const frontPivots = [];
@@ -220,6 +238,7 @@ export async function loadCarModel(configUrl = 'models/car.json') {
 
   return {
     mesh: root,
+    chassisTiltGroup,
     frontPivots,
     wheelMeshes,
     cockpitOffset: new THREE.Vector3(cx, cy, cz),

@@ -44,13 +44,16 @@ html, body {
   align-self: end;
 }
 
-.hud-bottom-right {
-  justify-self: end;
-  align-self: end;
+.hud-bottom-center {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .panel {
-  background: rgba(15, 18, 25, 0.72);
+  background: rgba(15, 18, 25, 0.76);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
@@ -69,7 +72,7 @@ html, body {
 
 #map-select {
   width: 100%;
-  min-width: 200px;
+  min-width: 240px;
   padding: 6px 10px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -82,11 +85,10 @@ html, body {
 
 .btn-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 button {
-  flex: 1;
   padding: 6px 10px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -95,11 +97,21 @@ button {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 button:hover {
   background: rgba(255, 255, 255, 0.18);
+}
+
+.accent-btn {
+  background: rgba(0, 180, 216, 0.25);
+  border-color: rgba(0, 212, 255, 0.55);
+  color: #e0f9ff;
+}
+
+.accent-btn:hover {
+  background: rgba(0, 180, 216, 0.42);
 }
 
 .status-note {
@@ -155,54 +167,587 @@ kbd {
   color: #fff;
 }
 
-.speed-panel {
+/* Gran Turismo Style Telemetry Cluster */
+.gt-cluster {
   pointer-events: none;
-  text-align: right;
-  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 12px 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
 }
 
-.drift-badge {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: #ff6b2b;
-  color: #fff;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+.gt-shift-lights {
+  display: flex;
+  gap: 5px;
   margin-bottom: 4px;
 }
 
-.drift-badge.active {
-  opacity: 1;
-  transform: translateY(0);
+.gt-shift-lights span {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.05s ease, box-shadow 0.05s ease;
 }
 
-.drift-badge.boost {
-  background: #00d4ff;
-  color: #09131c;
+.gt-shift-lights span.lit-cyan {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
 }
 
-.speed-display {
+.gt-shift-lights span.lit-amber {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+
+.gt-shift-lights span.lit-red {
+  background: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.95);
+}
+
+.gt-shift-lights.flash span {
+  background: #38bdf8;
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+.gt-main-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.gt-pedal-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 12px;
+}
+
+.gt-pedal-track {
+  width: 10px;
+  height: 112px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.gt-pedal-fill {
+  width: 100%;
+  height: 0%;
+  transition: height 0.04s linear;
+}
+
+.gt-pedal-fill.brake {
+  background: linear-gradient(0deg, #dc2626 0%, #f87171 100%);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+}
+
+.gt-pedal-fill.throttle {
+  background: linear-gradient(0deg, #e2e8f0 0%, #38bdf8 100%);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+}
+
+.gt-pedal-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+}
+
+.gt-dial-wrap {
+  position: relative;
+  width: 240px;
+  height: 176px;
+}
+
+.gt-tacho-svg {
+  width: 240px;
+  height: 200px;
+  margin-top: -8px;
+  overflow: visible;
+}
+
+.gt-arc-bg {
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 10;
+  stroke-linecap: butt;
+}
+
+.gt-arc-redline {
+  stroke: rgba(239, 68, 68, 0.48);
+  stroke-width: 10;
+  stroke-linecap: butt;
+}
+
+.gt-arc-active {
+  stroke-width: 10;
+  stroke-linecap: butt;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.55));
+}
+
+.gt-tick-major {
+  stroke: rgba(255, 255, 255, 0.78);
+  stroke-width: 2;
+}
+
+.gt-tick-minor {
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2;
+}
+
+.gt-tick-red {
+  stroke: #ef4444;
+}
+
+.gt-tick-num {
+  fill: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.gt-tick-num.red {
+  fill: #f87171;
+}
+
+.gt-needle {
+  stroke: #ff3b30;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(255, 59, 48, 0.9));
+}
+
+.gt-needle-cap {
+  fill: #e2e8f0;
+  stroke: #1e293b;
+  stroke-width: 2;
+}
+
+.gt-dial-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+
+.gt-badges-mini {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.gt-mini-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.gt-gear {
+  font-size: 36px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  color: #ffffff;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  margin-bottom: 2px;
+}
+
+.gt-gear.redline {
+  color: #ff4d4f;
+  text-shadow: 0 0 16px rgba(239, 68, 68, 0.9);
+}
+
+.gt-speed-row {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 6px;
+  gap: 4px;
 }
 
-#speed-value {
+.gt-speed {
   font-variant-numeric: tabular-nums;
-  font-size: 42px;
+  font-size: 30px;
   font-weight: 800;
+  font-style: italic;
   line-height: 1;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
 }
 
-.speed-unit {
-  font-size: 14px;
+.gt-speed-unit {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.gt-rpm-readout {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.gt-rpm-readout #rpm-value {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+.gt-telemetry-bar {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gt-tele-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 58px;
+}
+
+.gt-tele-cell .k {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #64748b;
+}
+
+.gt-tele-cell .v {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+
+.gt-tele-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.gt-slip-lamp {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #64748b;
+  transition: background 0.08s ease, color 0.08s ease, box-shadow 0.08s ease;
+}
+
+.gt-slip-lamp.active {
+  background: #f59e0b;
+  color: #111827;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.9);
+}
+
+/* Garage Modal */
+.garage-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.garage-modal.open {
+  display: flex;
+}
+
+.garage-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 9, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.garage-window {
+  position: relative;
+  width: min(980px, 94vw);
+  height: min(680px, 90vh);
+  background: #121722;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.garage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.garage-header h2 {
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+
+.garage-subtitle {
+  font-size: 12px;
   color: #9aa4b2;
+  margin-top: 2px;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 16px;
+}
+
+.garage-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  min-height: 0;
+}
+
+.garage-sidebar {
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 14px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #9aa4b2;
+  margin-bottom: 10px;
+}
+
+.car-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.car-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.car-card.selected {
+  background: rgba(0, 180, 216, 0.18);
+  border-color: #00d4ff;
+}
+
+.car-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.car-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.drive-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #00d4ff;
+}
+
+.car-card-meta {
+  font-size: 11px;
+  color: #c2ccd9;
+  margin-bottom: 4px;
+}
+
+.car-card-desc {
+  font-size: 11px;
+  font-weight: 400;
+  color: #8e9aab;
+  line-height: 1.4;
+}
+
+.garage-main {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.spec-summary {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.summary-chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-chip .k {
+  font-size: 10px;
+  color: #9aa4b2;
+  margin-bottom: 2px;
+}
+
+.summary-chip .v {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.summary-chip small {
+  font-size: 10px;
+  font-weight: 400;
+  color: #9aa4b2;
+}
+
+.garage-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #c2ccd9;
+}
+
+.tab-btn.active {
+  background: #00b4d8;
+  border-color: #00d4ff;
+  color: #07131c;
+}
+
+.garage-controls {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tune-row {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.tune-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.tune-label {
+  font-size: 13px;
   font-weight: 600;
 }
 
+.tune-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: #00d4ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-row input[type="range"] {
+  width: 100%;
+  accent-color: #00d4ff;
+  cursor: pointer;
+}
+
+.tune-hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #8b95a5;
+}
+
+.choice-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.choice-btn {
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.choice-btn.active {
+  background: rgba(0, 180, 216, 0.32);
+  border-color: #00d4ff;
+  color: #fff;
+}
+
+.garage-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.primary-btn {
+  padding: 8px 18px;
+  background: #00b4d8;
+  border-color: #00d4ff;
+  color: #07131c;
+  font-weight: 700;
+}
+
+.primary-btn:hover {
+  background: #22d3ee;
+}
+
+.secondary-btn {
+  padding: 8px 14px;
+}

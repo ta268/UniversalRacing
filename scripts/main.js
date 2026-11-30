@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { fetchMapIndex, loadMapFromJson } from './mapLoader.js';
 import { loadCarModel } from './carLoader.js';
 import { CarPhysics } from './physics.js';
+import { GarageManager } from './garage.js';
 
 const container = document.getElementById('game-container');
 const mapSelect = document.getElementById('map-select');
+const garageBtn = document.getElementById('garage-btn');
 const cameraBtn = document.getElementById('camera-btn');
 const resetBtn = document.getElementById('reset-btn');
 const carStatusEl = document.getElementById('car-status');
@@ -12,7 +14,93 @@ const lapCountEl = document.getElementById('lap-count');
 const lapTimeEl = document.getElementById('lap-time');
 const bestTimeEl = document.getElementById('best-time');
 const speedValueEl = document.getElementById('speed-value');
-const driftBadgeEl = document.getElementById('drift-badge');
+const gearValueEl = document.getElementById('gear-value');
+const rpmValueEl = document.getElementById('rpm-value');
+const powerValueEl = document.getElementById('power-value');
+const torqueValueEl = document.getElementById('torque-value');
+const downforceValueEl = document.getElementById('downforce-value');
+const drivetrainBadgeEl = document.getElementById('drivetrain-badge');
+const shiftModeBadgeEl = document.getElementById('shift-mode-badge');
+const slipBadgeEl = document.getElementById('slip-badge');
+const garageModalEl = document.getElementById('garage-modal');
+
+// Gran Turismo Tachometer SVG elements
+const gtArcBgEl = document.getElementById('gt-arc-bg');
+const gtArcRedlineEl = document.getElementById('gt-arc-redline');
+const gtArcActiveEl = document.getElementById('gt-arc-active');
+const gtTicksEl = document.getElementById('gt-tacho-ticks');
+const gtNeedleGroupEl = document.getElementById('gt-needle-group');
+const gtShiftLightsEl = document.getElementById('gt-shift-lights');
+const gtShiftLightSpans = Array.from(gtShiftLightsEl.querySelectorAll('span'));
+const gtBrakeBarEl = document.getElementById('gt-brake-bar');
+const gtThrottleBarEl = document.getElementById('gt-throttle-bar');
+
+const GT_CX = 120;
+const GT_CY = 122;
+const GT_RADIUS = 92;
+const GT_START_DEG = -125;
+const GT_END_DEG = 125;
+let gtMaxDialRpm = 9000;
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad)
+  };
+}
+
+function describeArc(cx, cy, r, startDeg, endDeg) {
+  if (endDeg <= startDeg + 0.1) return '';
+  const start = polarToCartesian(cx, cy, r, startDeg);
+  const end = polarToCartesian(cx, cy, r, endDeg);
+  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+}
+
+function buildGtTachometerDial(redlineRpm) {
+  gtMaxDialRpm = Math.ceil((redlineRpm + 1000) / 1000) * 1000;
+  const totalSpan = GT_END_DEG - GT_START_DEG;
+
+  gtArcBgEl.setAttribute('d', describeArc(GT_CX, GT_CY, GT_RADIUS, GT_START_DEG, GT_END_DEG));
+
+  const redStartFrac = Math.min(0.98, (redlineRpm * 0.92) / gtMaxDialRpm);
+  const redStartDeg = GT_START_DEG + totalSpan * redStartFrac;
+  gtArcRedlineEl.setAttribute('d', describeArc(GT_CX, GT_CY, GT_RADIUS, redStartDeg, GT_END_DEG));
+
+  // Build major (1000 rpm) & minor (500 rpm) ticks + numbers
+  const svgNS = 'http://www.w3.org/2000/svg';
+  gtTicksEl.innerHTML = '';
+  const steps = gtMaxDialRpm / 500;
+  for (let i = 0; i <= steps; i++) {
+    const rpmVal = i * 500;
+    const isMajor = i % 2 === 0;
+    const frac = rpmVal / gtMaxDialRpm;
+    const deg = GT_START_DEG + totalSpan * frac;
+    const isRed = rpmVal >= redlineRpm * 0.92;
+
+    const pOut = polarToCartesian(GT_CX, GT_CY, GT_RADIUS + 5, deg);
+    const pIn = polarToCartesian(GT_CX, GT_CY, GT_RADIUS - (isMajor ? 9 : 4), deg);
+
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', pIn.x.toFixed(1));
+    line.setAttribute('y1', pIn.y.toFixed(1));
+    line.setAttribute('x2', pOut.x.toFixed(1));
+    line.setAttribute('y2', pOut.y.toFixed(1));
+    line.setAttribute('class', `${isMajor ? 'gt-tick-major' : 'gt-tick-minor'}${isRed ? ' gt-tick-red' : ''}`);
+    gtTicksEl.appendChild(line);
+
+    if (isMajor) {
+      const pNum = polarToCartesian(GT_CX, GT_CY, GT_RADIUS - 20, deg);
+      const text = document.createElementNS(svgNS, 'text');
+      text.setAttribute('x', pNum.x.toFixed(1));
+      text.setAttribute('y', pNum.y.toFixed(1));
+      text.setAttribute('class', `gt-tick-num${isRed ? ' red' : ''}`);
+      text.textContent = String(rpmVal / 1000);
+      gtTicksEl.appendChild(text);
+    }
+  }
+}
 
 // Scene & Renderer
 const scene = new THREE.Scene();
@@ -105,9 +193,58 @@ let cameraMode = 'TPS'; // 'TPS' | 'FPS'
 const tpsCamPos = new THREE.Vector3();
 const tpsLookTarget = new THREE.Vector3();
 
+// Garage Manager
+const garage = new GarageManager({
+  modalEl: garageModalEl,
+  onSelectCar: async (carDef) => {
+    await equipCar(carDef);
+  },
+  onSpecsChange: (specs) => {
+    physics.applySpecs(specs);
+    updateCarStatusBadge();
+  },
+  onToggleOpen: (isOpen) => {
+    if (isOpen) keys.clear();
+  }
+});
+
+async function equipCar(carDef) {
+  if (carModel) {
+    scene.remove(carModel.mesh);
+  }
+  carModel = await loadCarModel({
+    modelConfig: carDef.modelConfig,
+    fallbackColor: carDef.fallbackColor
+  });
+  scene.add(carModel.mesh);
+  physics.applySpecs(carDef.specs);
+  updateCarStatusBadge();
+}
+
+function updateCarStatusBadge() {
+  if (!carModel) return;
+  const activeCar = garage.getActiveCar();
+  const s = physics.specs;
+  const modelTag = carModel.bodyLoaded ? 'GLB' : '仮モデル';
+  carStatusEl.textContent = `${activeCar.name} [${s.drivetrain} / ${s.engineLayout}] (${modelTag})`;
+  drivetrainBadgeEl.textContent = s.drivetrain;
+  shiftModeBadgeEl.textContent = s.shiftMode;
+  buildGtTachometerDial(s.redlineRpm);
+}
+
 // Input state
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyG' && !e.repeat) {
+    garage.toggle();
+    return;
+  }
+  if (e.code === 'Escape' && garage.isOpen()) {
+    garage.close();
+    return;
+  }
+  if (garage.isOpen()) return;
+
   if (e.code === 'Space') e.preventDefault();
   keys.add(e.code);
 
@@ -115,6 +252,10 @@ window.addEventListener('keydown', (e) => {
     toggleCameraMode();
   } else if (e.code === 'KeyR' && !e.repeat) {
     resetCar();
+  } else if (e.code === 'KeyE' && !e.repeat) {
+    physics.shiftUp();
+  } else if (e.code === 'KeyQ' && !e.repeat) {
+    physics.shiftDown();
   }
 });
 
@@ -123,6 +264,9 @@ window.addEventListener('keyup', (e) => {
 });
 
 function getInput() {
+  if (garage.isOpen()) {
+    return { throttle: 0, steer: 0, handbrake: false };
+  }
   let throttle = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) throttle += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
@@ -131,10 +275,11 @@ function getInput() {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) steer += 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) steer -= 1;
 
-  const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  return { throttle, steer, drift };
+  const handbrake = keys.has('Space');
+  return { throttle, steer, handbrake };
 }
 
+// Right-click drag camera orbit
 let camYawOffset = 0;
 let camPitchOffset = 0;
 let isRightDragging = false;
@@ -144,7 +289,7 @@ let lastPointerY = 0;
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (e.button === 2) {
+  if (e.button === 2 && !garage.isOpen()) {
     isRightDragging = true;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
@@ -199,6 +344,7 @@ function snapCameraToCar() {
   );
 }
 
+garageBtn.addEventListener('click', () => garage.toggle());
 cameraBtn.addEventListener('click', toggleCameraMode);
 resetBtn.addEventListener('click', resetCar);
 
@@ -238,17 +384,12 @@ window.addEventListener('resize', () => {
 
 // Initialization
 async function init() {
-  const [maps, loadedCar] = await Promise.all([
+  const [maps] = await Promise.all([
     fetchMapIndex(),
-    loadCarModel('models/car.json')
+    garage.init()
   ]);
 
-  carModel = loadedCar;
-  scene.add(carModel.mesh);
-
-  const bodyLabel = carModel.bodyLoaded ? 'GLB' : '仮';
-  const wheelLabel = carModel.wheelLoaded ? 'GLB' : '仮';
-  carStatusEl.textContent = `車両: ボディ(${bodyLabel}) / ホイール(${wheelLabel})`;
+  await equipCar(garage.getActiveCar());
 
   for (const m of maps) {
     const opt = document.createElement('option');
@@ -272,14 +413,20 @@ function animate(now) {
   lastTime = now;
 
   if (currentTrack && carModel) {
-    const input = getInput();
-    physics.update(dt, input, currentTrack);
+    if (!garage.isOpen()) {
+      const input = getInput();
+      physics.update(dt, input, currentTrack);
+    }
 
-    // Update car mesh transform
+    // Update car mesh transform & visual body pitch/roll
     carModel.mesh.position.copy(physics.position);
     carModel.mesh.rotation.y = physics.yaw;
+    if (carModel.chassisTiltGroup) {
+      carModel.chassisTiltGroup.rotation.x = physics.bodyPitch;
+      carModel.chassisTiltGroup.rotation.z = physics.bodyRoll;
+    }
 
-    // Animate fallback car wheels
+    // Animate wheels
     for (const pivot of carModel.frontPivots) {
       pivot.rotation.y = physics.steerAngle;
     }
@@ -287,8 +434,8 @@ function animate(now) {
       wheel.rotation.x = physics.wheelSpin;
     }
 
-    // Skid marks while drifting on road
-    if (physics.isDrifting && !physics.offTrack) {
+    // Skid marks when tires exceed grip on road
+    if (!garage.isOpen() && physics.isSliding && !physics.offTrack) {
       skidTimer += dt;
       if (skidTimer >= 0.025) {
         skidTimer = 0;
@@ -350,29 +497,59 @@ function animate(now) {
       carModel.mesh.visible = true;
     }
 
-    // Dynamic FOV with speed / boost
-    const targetFov = 65 + Math.min(18, physics.speed * 0.32) + (physics.boostTimer > 0 ? 6 : 0);
+    // Dynamic FOV with speed
+    const targetFov = 65 + Math.min(20, physics.speed * 0.28);
     if (Math.abs(camera.fov - targetFov) > 0.05) {
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
     }
 
-    // Update HUD
+    // Update Gran Turismo Telemetry HUD
     const kmh = Math.round(physics.speed * 3.6);
     speedValueEl.textContent = String(kmh);
+    gearValueEl.textContent =
+      physics.gear === -1 ? 'R' : physics.gear === 0 ? 'N' : String(physics.gear);
+
+    const rpmRounded = Math.round(physics.rpm);
+    rpmValueEl.textContent = String(rpmRounded);
+
+    const redline = physics.specs.redlineRpm;
+    const dialFrac = Math.max(0, Math.min(1, physics.rpm / gtMaxDialRpm));
+    const currentDeg = GT_START_DEG + (GT_END_DEG - GT_START_DEG) * dialFrac;
+    gtNeedleGroupEl.setAttribute('transform', `translate(${GT_CX}, ${GT_CY}) rotate(${currentDeg.toFixed(1)})`);
+    gtArcActiveEl.setAttribute('d', describeArc(GT_CX, GT_CY, GT_RADIUS, GT_START_DEG, currentDeg));
+
+    const rpmRatio = physics.rpm / redline;
+    const isNearRedline = rpmRatio >= 0.91;
+    gearValueEl.className = isNearRedline ? 'gt-gear redline' : 'gt-gear';
+
+    // 10-LED Shift Light bar (lights from 65% to 95% RPM, flashes above 93%)
+    const flashOn = rpmRatio >= 0.93 && Math.floor(now / 70) % 2 === 0;
+    gtShiftLightsEl.className = flashOn ? 'gt-shift-lights flash' : 'gt-shift-lights';
+    const litCount = Math.round(Math.max(0, Math.min(1, (rpmRatio - 0.6) / 0.35)) * gtShiftLightSpans.length);
+    for (let i = 0; i < gtShiftLightSpans.length; i++) {
+      if (flashOn) {
+        gtShiftLightSpans[i].className = '';
+      } else if (i < litCount) {
+        gtShiftLightSpans[i].className = i >= 7 ? 'lit-red' : i >= 4 ? 'lit-amber' : 'lit-cyan';
+      } else {
+        gtShiftLightSpans[i].className = '';
+      }
+    }
+
+    // Vertical Brake & Throttle bars
+    gtBrakeBarEl.style.height = `${Math.round(physics.brakeInput * 100)}%`;
+    gtThrottleBarEl.style.height = `${Math.round(physics.throttleInput * 100)}%`;
+
+    powerValueEl.textContent = `${Math.round(physics.currentPowerPs)} PS`;
+    torqueValueEl.textContent = `${Math.round(physics.currentTorque)} N·m`;
+    downforceValueEl.textContent = `${Math.round(physics.downforceN / 9.81)} kgf`;
+
     lapCountEl.textContent = String(physics.lap);
     lapTimeEl.textContent = formatTime(physics.lapTime);
     bestTimeEl.textContent = formatTime(physics.bestLapTime);
 
-    if (physics.boostTimer > 0) {
-      driftBadgeEl.textContent = 'BOOST!';
-      driftBadgeEl.className = 'drift-badge active boost';
-    } else if (physics.isDrifting) {
-      driftBadgeEl.textContent = physics.driftCharge >= 0.75 ? 'DRIFT MAX' : 'DRIFT';
-      driftBadgeEl.className = 'drift-badge active';
-    } else {
-      driftBadgeEl.className = 'drift-badge';
-    }
+    slipBadgeEl.className = physics.isSliding ? 'gt-slip-lamp active' : 'gt-slip-lamp';
   }
 
   renderer.render(scene, camera);
@@ -382,4 +559,3 @@ init().catch((err) => {
   console.error(err);
   carStatusEl.textContent = `初期化エラー: ${err.message}`;
 });
-
