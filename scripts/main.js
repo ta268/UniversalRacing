@@ -3,12 +3,36 @@ import { fetchMapIndex, loadMapFromJson } from './mapLoader.js';
 import { loadCarModel } from './carLoader.js';
 import { CarPhysics } from './physics.js';
 import { GarageManager } from './garage.js';
+import { EngineAudio } from './audio.js';
+import { MultiplayerClient } from './multiplayer.js';
 
 const container = document.getElementById('game-container');
+const hudEl = document.getElementById('hud');
 const mapSelect = document.getElementById('map-select');
 const garageBtn = document.getElementById('garage-btn');
 const cameraBtn = document.getElementById('camera-btn');
+const soundBtn = document.getElementById('sound-btn');
 const resetBtn = document.getElementById('reset-btn');
+const titleScreenEl = document.getElementById('title-screen');
+const courseSelectScreenEl = document.getElementById('course-select-screen');
+const courseCardGridEl = document.getElementById('course-card-grid');
+const titleToCourseBtn = document.getElementById('title-to-course-btn');
+const titleToOnlineBtn = document.getElementById('title-to-online-btn');
+const titleToGarageBtn = document.getElementById('title-to-garage-btn');
+const courseBackTitleBtn = document.getElementById('course-back-title-btn');
+const onlineScreenEl = document.getElementById('online-screen');
+const onlineBackTitleBtn = document.getElementById('online-back-title-btn');
+const playerNameInput = document.getElementById('player-name-input');
+const wsUrlInput = document.getElementById('ws-url-input');
+const wsReconnectBtn = document.getElementById('ws-reconnect-btn');
+const onlineStatusBarEl = document.getElementById('online-status-bar');
+const onlineRoomListEl = document.getElementById('online-room-list');
+const onlineHudBadgeEl = document.getElementById('online-hud-badge');
+const pauseModalEl = document.getElementById('pause-modal');
+const pauseResumeBtn = document.getElementById('pause-resume-btn');
+const pauseGarageBtn = document.getElementById('pause-garage-btn');
+const pauseCourseBtn = document.getElementById('pause-course-btn');
+const pauseTitleBtn = document.getElementById('pause-title-btn');
 const carStatusEl = document.getElementById('car-status');
 const lapCountEl = document.getElementById('lap-count');
 const lapTimeEl = document.getElementById('lap-time');
@@ -186,12 +210,125 @@ function clearSkids() {
 }
 
 // Game state
+let gameState = 'TITLE'; // 'TITLE' | 'COURSE_SELECT' | 'ONLINE_LOBBY' | 'PLAYING' | 'PAUSED'
 let currentTrack = null;
 let carModel = null;
 const physics = new CarPhysics();
+const engineAudio = new EngineAudio();
 let cameraMode = 'TPS'; // 'TPS' | 'FPS'
 const tpsCamPos = new THREE.Vector3();
 const tpsLookTarget = new THREE.Vector3();
+
+const multiplayer = new MultiplayerClient({
+  scene,
+  onStatusChange: (text, mode) => {
+    onlineStatusBarEl.textContent = text;
+    onlineStatusBarEl.className = `online-status-bar ${mode || ''}`;
+  },
+  onRoomsUpdate: (rooms) => {
+    renderOnlineRooms(rooms);
+  },
+  onPlayerCountChange: (count) => {
+    if (multiplayer.isInRoom()) {
+      const modeTag = multiplayer.mode === 'ws' ? 'WS' : 'LOCAL';
+      onlineHudBadgeEl.textContent = `ONLINE [${modeTag}] ${multiplayer.activeRoom.name} · ${count}人参加中`;
+      onlineHudBadgeEl.classList.remove('hidden');
+    } else {
+      onlineHudBadgeEl.classList.add('hidden');
+    }
+  }
+});
+
+function renderOnlineRooms(rooms) {
+  onlineRoomListEl.innerHTML = '';
+  for (const room of rooms) {
+    const row = document.createElement('div');
+    row.className = 'room-row';
+    row.innerHTML = `
+      <div>
+        <div class="room-info-title">${room.name}</div>
+        <div class="room-info-meta">コース: ${room.mapName || room.mapFile} · 参加人数: ${room.playerCount ?? 0} / ${room.maxPlayers}</div>
+      </div>
+      <button class="primary-btn" type="button">入室して走る</button>
+    `;
+    row.querySelector('button').addEventListener('click', async () => {
+      mapSelect.value = room.mapFile;
+      await switchMap(room.mapFile);
+      const activeCar = garage.getActiveCar();
+      await multiplayer.joinRoom(room, {
+        name: playerNameInput.value.trim() || 'Driver',
+        carId: activeCar.id,
+        fallbackColor: activeCar.fallbackColor
+      });
+      engineAudio.unlock();
+      setGameState('PLAYING');
+    });
+    onlineRoomListEl.appendChild(row);
+  }
+}
+
+function setGameState(nextState) {
+  const leavingPlaying =
+    (gameState === 'PLAYING' || gameState === 'PAUSED') &&
+    (nextState === 'TITLE' || nextState === 'COURSE_SELECT' || nextState === 'ONLINE_LOBBY');
+  if (leavingPlaying && multiplayer.isInRoom()) {
+    multiplayer.leaveRoom();
+  }
+
+  gameState = nextState;
+  keys.clear();
+
+  titleScreenEl.classList.toggle('active', gameState === 'TITLE');
+  courseSelectScreenEl.classList.toggle('active', gameState === 'COURSE_SELECT');
+  onlineScreenEl.classList.toggle('active', gameState === 'ONLINE_LOBBY');
+  pauseModalEl.classList.toggle('open', gameState === 'PAUSED');
+  hudEl.classList.toggle(
+    'hidden',
+    gameState === 'TITLE' || gameState === 'COURSE_SELECT' || gameState === 'ONLINE_LOBBY'
+  );
+
+  if (gameState === 'PLAYING') {
+    snapCameraToCar();
+  }
+}
+
+titleToCourseBtn.addEventListener('click', () => {
+  setGameState('COURSE_SELECT');
+});
+titleToOnlineBtn.addEventListener('click', async () => {
+  setGameState('ONLINE_LOBBY');
+  renderOnlineRooms(multiplayer.rooms);
+  await multiplayer.connect(wsUrlInput.value.trim() || 'ws://localhost:8080');
+});
+titleToGarageBtn.addEventListener('click', () => {
+  garage.open();
+});
+courseBackTitleBtn.addEventListener('click', () => {
+  setGameState('TITLE');
+});
+onlineBackTitleBtn.addEventListener('click', () => {
+  setGameState('TITLE');
+});
+wsReconnectBtn.addEventListener('click', async () => {
+  await multiplayer.connect(wsUrlInput.value.trim() || 'ws://localhost:8080');
+});
+pauseModalEl.querySelector('.pause-backdrop').addEventListener('click', () => {
+  if (gameState === 'PAUSED') setGameState('PLAYING');
+});
+pauseResumeBtn.addEventListener('click', () => {
+  setGameState('PLAYING');
+});
+pauseGarageBtn.addEventListener('click', () => {
+  pauseModalEl.classList.remove('open');
+  gameState = 'PLAYING';
+  garage.open();
+});
+pauseCourseBtn.addEventListener('click', () => {
+  setGameState('COURSE_SELECT');
+});
+pauseTitleBtn.addEventListener('click', () => {
+  setGameState('TITLE');
+});
 
 // Garage Manager
 const garage = new GarageManager({
@@ -230,20 +367,57 @@ function updateCarStatusBadge() {
   drivetrainBadgeEl.textContent = s.drivetrain;
   shiftModeBadgeEl.textContent = s.shiftMode;
   buildGtTachometerDial(s.redlineRpm);
+  engineAudio.setCarCharacter(s);
+}
+
+function toggleSound() {
+  engineAudio.unlock();
+  const muted = engineAudio.toggleMute();
+  soundBtn.textContent = `SOUND: ${muted ? 'OFF' : 'ON'} (M)`;
 }
 
 // Input state
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyG' && !e.repeat) {
+  if (gameState === 'PLAYING') {
+    engineAudio.unlock();
+  }
+
+  if (e.code === 'Escape' && !e.repeat) {
+    if (garage.isOpen()) {
+      garage.close();
+      return;
+    }
+    if (gameState === 'PAUSED') {
+      setGameState('PLAYING');
+      return;
+    }
+    if (gameState === 'COURSE_SELECT' || gameState === 'ONLINE_LOBBY') {
+      setGameState('TITLE');
+      return;
+    }
+  }
+
+  if (e.code === 'KeyP' && !e.repeat && !garage.isOpen()) {
+    if (gameState === 'PLAYING') {
+      setGameState('PAUSED');
+      return;
+    }
+    if (gameState === 'PAUSED') {
+      setGameState('PLAYING');
+      return;
+    }
+  }
+
+  if (e.code === 'KeyM' && !e.repeat && gameState === 'PLAYING') {
+    toggleSound();
+    return;
+  }
+  if (e.code === 'KeyG' && !e.repeat && (gameState === 'PLAYING' || gameState === 'TITLE')) {
     garage.toggle();
     return;
   }
-  if (e.code === 'Escape' && garage.isOpen()) {
-    garage.close();
-    return;
-  }
-  if (garage.isOpen()) return;
+  if (garage.isOpen() || gameState !== 'PLAYING') return;
 
   if (e.code === 'Space') e.preventDefault();
   keys.add(e.code);
@@ -289,6 +463,7 @@ let lastPointerY = 0;
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  engineAudio.unlock();
   if (e.button === 2 && !garage.isOpen()) {
     isRightDragging = true;
     lastPointerX = e.clientX;
@@ -344,8 +519,12 @@ function snapCameraToCar() {
   );
 }
 
-garageBtn.addEventListener('click', () => garage.toggle());
+garageBtn.addEventListener('click', () => {
+  engineAudio.unlock();
+  garage.toggle();
+});
 cameraBtn.addEventListener('click', toggleCameraMode);
+soundBtn.addEventListener('click', toggleSound);
 resetBtn.addEventListener('click', resetCar);
 
 function formatTime(seconds) {
@@ -391,17 +570,36 @@ async function init() {
 
   await equipCar(garage.getActiveCar());
 
-  for (const m of maps) {
+  for (let i = 0; i < maps.length; i++) {
+    const m = maps[i];
     const opt = document.createElement('option');
     opt.value = m.file;
     opt.textContent = m.name;
     mapSelect.appendChild(opt);
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'course-card';
+    card.innerHTML = `
+      <span class="course-card-idx">COURSE ${String(i + 1).padStart(2, '0')}</span>
+      <span class="course-card-name">${m.name}</span>
+      <span class="course-card-file">${m.file}</span>
+      <span class="course-card-cta">このコースで走る →</span>
+    `;
+    card.addEventListener('click', async () => {
+      mapSelect.value = m.file;
+      await switchMap(m.file);
+      engineAudio.unlock();
+      setGameState('PLAYING');
+    });
+    courseCardGridEl.appendChild(card);
   }
 
   if (maps.length > 0) {
     await switchMap(maps[0].file);
   }
 
+  setGameState('TITLE');
   requestAnimationFrame(animate);
 }
 
@@ -413,10 +611,24 @@ function animate(now) {
   lastTime = now;
 
   if (currentTrack && carModel) {
-    if (!garage.isOpen()) {
+    const isDriving = gameState === 'PLAYING' && !garage.isOpen();
+    if (isDriving) {
       const input = getInput();
       physics.update(dt, input, currentTrack);
     }
+
+    if (multiplayer.isInRoom()) {
+      const activeCar = garage.getActiveCar();
+      multiplayer.update(dt, now, physics, activeCar.fallbackColor);
+    }
+
+    // Update engine audio pitch & tone from RPM / throttle
+    engineAudio.update({
+      rpm: physics.rpm,
+      redlineRpm: physics.specs.redlineRpm,
+      throttle: isDriving ? physics.throttleInput : 0,
+      paused: !isDriving
+    });
 
     // Update car mesh transform & visual body pitch/roll
     carModel.mesh.position.copy(physics.position);
@@ -435,7 +647,7 @@ function animate(now) {
     }
 
     // Skid marks when tires exceed grip on road
-    if (!garage.isOpen() && physics.isSliding && !physics.offTrack) {
+    if (isDriving && physics.isSliding && !physics.offTrack) {
       skidTimer += dt;
       if (skidTimer >= 0.025) {
         skidTimer = 0;
@@ -452,12 +664,22 @@ function animate(now) {
     sunLight.target.position.copy(physics.position);
     sunLight.target.updateMatrixWorld();
 
-    // Update Camera (TPS / FPS)
+    // Update Camera (Showcase orbit on Title/Course Select, or TPS/FPS while driving)
     const viewYaw = physics.yaw + camYawOffset;
     const vx = Math.sin(viewYaw);
     const vz = Math.cos(viewYaw);
 
-    if (cameraMode === 'TPS') {
+    if (gameState === 'TITLE' || gameState === 'COURSE_SELECT' || gameState === 'ONLINE_LOBBY') {
+      const orbitAngle = now * 0.00028;
+      const orbitDist = 7.4;
+      camera.position.set(
+        physics.position.x + Math.sin(orbitAngle) * orbitDist,
+        physics.position.y + 2.35,
+        physics.position.z + Math.cos(orbitAngle) * orbitDist
+      );
+      camera.lookAt(physics.position.x, physics.position.y + 0.9, physics.position.z);
+      carModel.mesh.visible = true;
+    } else if (cameraMode === 'TPS') {
       const pitch = Math.max(0.06, Math.min(1.15, 0.28 + camPitchOffset));
       const dist = 8.4;
       const horizDist = Math.cos(pitch) * dist;

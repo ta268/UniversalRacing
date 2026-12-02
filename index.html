@@ -17,7 +17,7 @@
 <body>
   <div id="game-container"></div>
 
-  <div id="hud">
+  <div id="hud" class="hidden">
     <div class="hud-top-left">
       <div class="panel">
         <label for="map-select">COURSE</label>
@@ -25,9 +25,11 @@
         <div class="btn-row">
           <button id="garage-btn" class="accent-btn" type="button">GARAGE (G)</button>
           <button id="camera-btn" type="button">CAM: TPS (C)</button>
+          <button id="sound-btn" type="button">SOUND: ON (M)</button>
           <button id="reset-btn" type="button">RESET (R)</button>
         </div>
         <div id="car-status" class="status-note"></div>
+        <div id="online-hud-badge" class="online-hud-badge hidden"></div>
       </div>
     </div>
 
@@ -55,7 +57,7 @@
         <div><kbd>E</kbd> / <kbd>Q</kbd> シフトアップ / ダウン (MT時)</div>
         <div><kbd>G</kbd> ガレージ (乗り換え・カスタム)</div>
         <div><kbd>C</kbd> 視点切替 (TPS / FPS) / <kbd>右ドラッグ</kbd> 視点移動</div>
-        <div><kbd>R</kbd> コース復帰</div>
+        <div><kbd>P</kbd> ポーズメニュー / <kbd>R</kbd> コース復帰</div>
       </div>
     </div>
 
@@ -147,6 +149,84 @@
             <span id="slip-badge" class="gt-slip-lamp">SLIP</span>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen -->
+  <section id="title-screen" class="screen-overlay active">
+    <div class="title-bg-fx"></div>
+    <div class="title-content">
+      <div class="title-eyebrow">WEB 3D DRIVING SIMULATOR</div>
+      <h1 class="game-title">UNIVERSAL<span>RACING</span></h1>
+      <p class="title-tagline">物理挙動・カスタムガレージ・自由なコース拡張を備えたブラウザレーシング</p>
+      <div class="title-actions">
+        <button id="title-to-course-btn" class="hero-btn primary" type="button">コース選択へ</button>
+        <button id="title-to-online-btn" class="hero-btn online" type="button">オンライン対戦</button>
+        <button id="title-to-garage-btn" class="hero-btn secondary" type="button">ガレージ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Online Lobby Screen -->
+  <section id="online-screen" class="screen-overlay">
+    <div class="title-bg-fx dark"></div>
+    <div class="course-select-panel online-panel">
+      <header class="course-select-header">
+        <div>
+          <div class="title-eyebrow">ONLINE MULTIPLAYER</div>
+          <h2>オンライン対戦ロビー</h2>
+        </div>
+        <button id="online-back-title-btn" class="secondary-btn" type="button">← タイトルに戻る</button>
+      </header>
+
+      <div class="online-config-row">
+        <div class="online-field">
+          <label for="player-name-input">プレイヤー名</label>
+          <input id="player-name-input" type="text" maxlength="16" value="Driver" />
+        </div>
+        <div class="online-field server-field">
+          <label for="ws-url-input">WebSocket サーバーURL</label>
+          <div class="ws-input-group">
+            <input id="ws-url-input" type="text" value="ws://localhost:8080" />
+            <button id="ws-reconnect-btn" class="secondary-btn" type="button">再接続</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="online-status-bar" class="online-status-bar">未接続</div>
+
+      <div class="section-title">ルーム一覧</div>
+      <div id="online-room-list" class="online-room-list"></div>
+    </div>
+  </section>
+
+  <!-- Course Select Screen -->
+  <section id="course-select-screen" class="screen-overlay">
+    <div class="title-bg-fx dark"></div>
+    <div class="course-select-panel">
+      <header class="course-select-header">
+        <div>
+          <div class="title-eyebrow">SELECT TRACK</div>
+          <h2>コース選択</h2>
+        </div>
+        <button id="course-back-title-btn" class="secondary-btn" type="button">← タイトルに戻る</button>
+      </header>
+      <div id="course-card-grid" class="course-card-grid"></div>
+    </div>
+  </section>
+
+  <!-- Pause Menu Modal -->
+  <div id="pause-modal" class="pause-modal">
+    <div class="pause-backdrop"></div>
+    <div class="pause-window">
+      <div class="pause-eyebrow">PAUSED</div>
+      <h2>ポーズメニュー</h2>
+      <div class="pause-actions">
+        <button id="pause-resume-btn" class="primary-btn" type="button">走行を再開 (P)</button>
+        <button id="pause-garage-btn" class="accent-btn" type="button">ガレージへ行く</button>
+        <button id="pause-course-btn" class="secondary-btn" type="button">コース選択へ</button>
+        <button id="pause-title-btn" class="secondary-btn danger-btn" type="button">タイトルへ戻る</button>
       </div>
     </div>
   </div>
